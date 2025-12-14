@@ -70,6 +70,10 @@ const props = defineProps({
     type: Number,
     default: 1,
   },
+  isActive: {
+    type: Boolean,
+    default: false,
+  },
 })
 
 const emit = defineEmits<{
@@ -119,6 +123,14 @@ const windowStyle = computed(() => ({
 
 const handleBaseClass =
   'pointer-events-auto absolute z-20 border border-white/35 bg-white/30 shadow-[0_0_12px_rgba(0,221,255,0.35)] backdrop-blur-sm transition hover:bg-white/70 hover:border-white/80'
+
+const headerBaseClass =
+  'flex cursor-move items-center justify-between gap-2 border-b border-white/10 bg-linear-to-r from-fuchsia-600/30 via-transparent to-cyan-400/25 px-2 py-1 text-xs uppercase tracking-[0.18em] transition-[opacity,filter] duration-300'
+
+const headerClassList = computed(() => [
+  headerBaseClass,
+  props.isActive ? 'opacity-100' : 'opacity-45',
+])
 
 const resizeHandles: Array<{ direction: ResizeDirection; classes: string }> = [
   {
@@ -291,10 +303,7 @@ defineExpose({
     data-window-root
     @pointerdown.capture="bringToFront"
   >
-    <header
-      class="flex cursor-move items-center justify-between gap-2 border-b border-white/10 bg-linear-to-r from-fuchsia-600/30 via-transparent to-cyan-400/25 px-2 py-1 text-xs uppercase tracking-[0.18em]"
-      @pointerdown="startDrag"
-    >
+    <header :class="headerClassList" @pointerdown="startDrag">
       <div class="flex items-center gap-2">
         <span
           class="h-2 w-2 rounded-full bg-pink-400 shadow-[0_0_12px_rgba(255,64,209,0.8)]"

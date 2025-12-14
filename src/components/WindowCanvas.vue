@@ -381,6 +381,7 @@ onBeforeUnmount(() => {
             :initial-size="window.initialSize"
             :z-index="window.zIndex"
             :canvas-zoom="zoom"
+            :is-active="window.id === activeWindowId"
             :ref="
               (instance) =>
                 registerWindowInstance(window.id, instance as FloatingWindowHandle | null)
