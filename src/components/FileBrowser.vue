@@ -190,15 +190,15 @@ const handleKeydown = (event: KeyboardEvent, node: FileNode) => {
 
 <template>
   <section
-    class="file-browser flex h-full min-h-[320px] w-full flex-col rounded-2xl border border-white/10 bg-white/5 text-sm text-white/90 shadow-[0_35px_90px_rgba(4,0,24,0.45)]"
+    class="file-browser flex h-full min-h-80 w-full flex-col rounded-2xl border border-white/10 bg-white/5 text-sm text-white/90 shadow-[0_35px_90px_rgba(4,0,24,0.45)]"
   >
-    <header class="flex items-center justify-between border-b border-white/10 px-4 py-3">
+    <header class="flex items-center justify-between border-b border-white/10 p-2">
       <div>
         <p class="text-[0.65rem] uppercase tracking-[0.35em] text-cyan-200/70">{{ title }}</p>
         <p class="font-display text-base text-white">Project tree</p>
       </div>
       <span
-        class="rounded-full border border-white/10 px-3 py-0.5 text-[0.65rem] uppercase tracking-[0.2em] text-white/70"
+        class="rounded-full border border-white/10 p-2 text-[0.65rem] uppercase tracking-[0.2em] text-white/70"
       >
         {{ visibleNodes.length }} items
       </span>
@@ -206,7 +206,7 @@ const handleKeydown = (event: KeyboardEvent, node: FileNode) => {
 
     <div class="relative flex-1 overflow-auto">
       <div
-        class="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/3 via-transparent to-white/5"
+        class="pointer-events-none absolute inset-0 bg-linear-to-b from-white/3 via-transparent to-white/5"
       ></div>
       <ul role="tree" aria-label="Project files" class="relative z-10 flex flex-col">
         <li

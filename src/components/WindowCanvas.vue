@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, type PropType } from 'vue'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crosshair } from 'lucide-vue-next'
+import { ArrowRight, Crosshair } from 'lucide-vue-next'
 import FloatingCodeWindow from './FloatingCodeWindow.vue'
 
 type WindowConfig = {
@@ -43,17 +43,12 @@ type FloatingWindowHandle = {
 
 type IndicatorPlacement = {
   id: WindowConfig['id']
-  title: string
   side: 'top' | 'right' | 'bottom' | 'left'
   offset: number
+  angle: number
+  deltaX: number
+  deltaY: number
 }
-
-const indicatorIcons = {
-  top: ArrowUp,
-  right: ArrowRight,
-  bottom: ArrowDown,
-  left: ArrowLeft,
-} as const
 
 const windowRegistry = new Map<WindowConfig['id'], FloatingWindowHandle>()
 const indicators = ref<IndicatorPlacement[]>([])
@@ -71,15 +66,15 @@ const clamp = (value: number, min: number, max: number) => Math.min(Math.max(val
 const indicatorPositionStyle = (indicator: IndicatorPlacement) => {
   const offsetPercent = `${indicator.offset}%`
   if (indicator.side === 'top') {
-    return { left: offsetPercent, top: '0%', transform: 'translate(-50%, -60%)' }
+    return { left: offsetPercent, top: '4px', transform: 'translateX(-50%)' }
   }
   if (indicator.side === 'bottom') {
-    return { left: offsetPercent, bottom: '0%', transform: 'translate(-50%, 60%)' }
+    return { left: offsetPercent, bottom: '4px', transform: 'translateX(-50%)' }
   }
   if (indicator.side === 'right') {
-    return { top: offsetPercent, right: '0%', transform: 'translate(60%, -50%)' }
+    return { top: offsetPercent, right: '4px', transform: 'translateY(-50%)' }
   }
-  return { top: offsetPercent, left: '0%', transform: 'translate(-60%, -50%)' }
+  return { top: offsetPercent, left: '4px', transform: 'translateY(-50%)' }
 }
 
 const updateIndicators = () => {
@@ -94,11 +89,14 @@ const updateIndicators = () => {
     const element = instance?.windowRef
     if (!element) return
     const rect = element.getBoundingClientRect()
+    const fullyOutside =
+      rect.right < hostRect.left ||
+      rect.left > hostRect.right ||
+      rect.bottom < hostRect.top ||
+      rect.top > hostRect.bottom
+    if (!fullyOutside) return
     const centerX = rect.left + rect.width / 2
     const centerY = rect.top + rect.height / 2
-    const insideX = centerX >= hostRect.left && centerX <= hostRect.right
-    const insideY = centerY >= hostRect.top && centerY <= hostRect.bottom
-    if (insideX && insideY) return
 
     const deltaX = centerX - hostCenterX
     const deltaY = centerY - hostCenterY
@@ -115,12 +113,13 @@ const updateIndicators = () => {
       offset = clamp(raw, 8, 92)
     }
 
-    const meta = props.windows.find((window) => window.id === id)
     nextIndicators.push({
       id,
-      title: meta?.title ?? `Window ${id}`,
       side,
       offset,
+      angle: (Math.atan2(deltaY, deltaX) * 180) / Math.PI,
+      deltaX,
+      deltaY,
     })
   })
 
@@ -191,6 +190,15 @@ const centerWindows = () => {
   updateIndicators()
 }
 
+const panToIndicator = (indicator: IndicatorPlacement) => {
+  pan.value = {
+    x: pan.value.x - indicator.deltaX,
+    y: pan.value.y - indicator.deltaY,
+  }
+  updateIndicators()
+  emit('focus-window', indicator.id)
+}
+
 onBeforeUnmount(() => {
   stopPan()
   indicatorLoopActive = false
@@ -238,16 +246,16 @@ onBeforeUnmount(() => {
     >
       <button
         type="button"
-        class="pointer-events-auto flex items-center gap-2 rounded-full border border-white/25 bg-[rgba(12,6,40,0.85)] px-3 py-1.5 text-[0.6rem] font-semibold uppercase tracking-[0.25em] text-white/80 shadow-[0_15px_45px_rgba(4,0,24,0.5)]"
-        :aria-label="`${indicator.title} is off-screen`"
+        class="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-[rgba(12,6,40,0.9)] text-white/80 shadow-[0_15px_45px_rgba(4,0,24,0.5)]"
+        aria-label="Window is off-screen"
         @pointerdown.stop
+        @click.stop.prevent="panToIndicator(indicator)"
       >
-        <component
-          :is="indicatorIcons[indicator.side]"
+        <ArrowUp
           class="h-3.5 w-3.5 text-cyan-200"
           stroke-width="1.75"
+          :style="{ transform: `rotate(${indicator.angle}deg)` }"
         />
-        <span class="font-display tracking-[0.35em] text-[0.55rem]">{{ indicator.title }}</span>
       </button>
     </div>
     <button
