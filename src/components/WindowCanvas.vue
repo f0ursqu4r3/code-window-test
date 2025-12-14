@@ -246,15 +246,18 @@ onBeforeUnmount(() => {
     >
       <button
         type="button"
-        class="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-[rgba(12,6,40,0.9)] text-white/80 shadow-[0_15px_45px_rgba(4,0,24,0.5)]"
+        class="pointer-events-auto flex size-4 items-center justify-center rounded-full text-white/80"
         aria-label="Window is off-screen"
         @pointerdown.stop
         @click.stop.prevent="panToIndicator(indicator)"
       >
-        <ArrowUp
+        <ArrowRight
           class="h-3.5 w-3.5 text-cyan-200"
           stroke-width="1.75"
-          :style="{ transform: `rotate(${indicator.angle}deg)` }"
+          :style="{
+            transform: `rotate(${indicator.angle}deg)`,
+            shadow: '0 0 8px rgba(0, 255, 255, 0.6)',
+          }"
         />
       </button>
     </div>

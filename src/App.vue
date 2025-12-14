@@ -26,7 +26,7 @@ const handleWindowCodeUpdate = (payload: { id: number | string; code: string }) 
 
       <section class="flex flex-1 gap-2 min-h-[70vh]">
         <div
-          class="flex w-full max-w-xs flex-col rounded-2xl border border-white/10 bg-white/5 p-4"
+          class="flex w-full max-w-xs flex-col rounded-2xl border border-white/10 bg-white/5 p-2"
         >
           <h2 class="mb-2 text-sm uppercase tracking-[0.3em] text-white/60">Files</h2>
           <div class="flex-1 overflow-hidden">
@@ -34,7 +34,7 @@ const handleWindowCodeUpdate = (payload: { id: number | string; code: string }) 
           </div>
         </div>
 
-        <div class="flex-1 rounded-2xl border border-white/10 bg-white/5 p-4">
+        <div class="flex-1 rounded-2xl border border-white/10 bg-white/5 p-2">
           <WindowCanvas
             id="synth-arena"
             class="h-full w-full rounded-xl border border-white/15 bg-[rgba(12,6,40,0.55)]"
