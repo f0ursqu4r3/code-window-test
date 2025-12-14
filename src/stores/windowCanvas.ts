@@ -44,7 +44,7 @@ const initialWindows: WindowConfig[] = [
     id: 1,
     title: 'synthwave.config.ts',
     code: synthConfig,
-    initialPosition: { x: 48, y: 52 },
+    initialPosition: { x: -248, y: -152 },
     zIndex: 1,
   },
   {
@@ -52,7 +52,7 @@ const initialWindows: WindowConfig[] = [
     title: 'pipeline.ts',
     code: pipelineSnippet,
     language: 'js',
-    initialPosition: { x: 260, y: 220 },
+    initialPosition: { x: 10, y: 10 },
     initialSize: { width: 380, height: 240 },
     zIndex: 2,
   },

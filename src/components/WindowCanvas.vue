@@ -36,11 +36,12 @@ const panStart = ref({ x: 0, y: 0 })
 const panOrigin = ref({ x: 0, y: 0 })
 const isPanning = ref(false)
 const isCentered = computed(() => pan.value.x === 0 && pan.value.y === 0)
-const minZoom = 0.4
+const minZoom = 0.1
 const maxZoom = 1.0
 const zoomStep = 0.1
 const zoom = ref(1)
 const zoomPercent = computed(() => Math.round(zoom.value * 100))
+const canvasHalf = computed(() => props.canvasSize / 2)
 
 type FloatingWindowHandle = {
   windowRef: HTMLElement | null
@@ -131,21 +132,44 @@ const updateIndicators = () => {
   indicators.value = nextIndicators
 }
 
-const setZoom = (nextZoom: number) => {
-  zoom.value = clamp(nextZoom, minZoom, maxZoom)
+const getWorldPointFromAnchor = (anchor: { x: number; y: number }, currentZoom: number) => {
+  const correction = canvasHalf.value * (1 - currentZoom)
+  return {
+    x: (anchor.x - pan.value.x - correction) / currentZoom,
+    y: (anchor.y - pan.value.y - correction) / currentZoom,
+  }
+}
+
+const setZoom = (nextZoom: number, anchor?: { x: number; y: number }) => {
+  const clamped = clamp(nextZoom, minZoom, maxZoom)
+  if (anchor && clamped !== zoom.value) {
+    const worldPoint = getWorldPointFromAnchor(anchor, zoom.value)
+    const newCorrection = canvasHalf.value * (1 - clamped)
+    pan.value = {
+      x: anchor.x - worldPoint.x * clamped - newCorrection,
+      y: anchor.y - worldPoint.y * clamped - newCorrection,
+    }
+  }
+  zoom.value = clamped
   updateIndicators()
 }
 
 const stepZoom = (direction: 1 | -1) => {
-  setZoom(zoom.value + direction * zoomStep)
+  setZoom(zoom.value + direction * zoomStep, { x: 0, y: 0 })
 }
 
 const handleWheel = (event: WheelEvent) => {
   if (!event.ctrlKey && !event.metaKey) return
+  if (!canvasHost.value) return
   event.preventDefault()
+  const hostRect = canvasHost.value.getBoundingClientRect()
+  const anchor = {
+    x: event.clientX - (hostRect.left + hostRect.width / 2),
+    y: event.clientY - (hostRect.top + hostRect.height / 2),
+  }
   const delta = -event.deltaY * 0.0015
   const factor = 1 + delta
-  setZoom(zoom.value * (factor <= 0 ? 0.01 : factor))
+  setZoom(zoom.value * (factor <= 0 ? 0.01 : factor), anchor)
 }
 
 let indicatorFrame: number | null = null

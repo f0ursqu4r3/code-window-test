@@ -23,7 +23,7 @@ const props = defineProps({
   },
   minimap: {
     type: Boolean,
-    default: false,
+    default: true,
   },
   lineNumbers: {
     type: Boolean,
