@@ -1,0 +1,95 @@
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700&family=Share+Tech+Mono&family=Space+Grotesk:wght@400;500;600&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --font-sans:
+    'Space Grotesk', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Orbitron', 'Space Grotesk', 'Segoe UI', sans-serif;
+  --font-mono: 'Share Tech Mono', 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-background: 6 4 24;
+  --color-background-soft: 18 8 44;
+  --color-surface: 30 14 64;
+  --color-surface-alt: 52 20 96;
+  --color-primary: 255 64 209;
+  --color-primary-soft: 255 119 189;
+  --color-secondary: 0 221 255;
+  --color-tertiary: 255 198 93;
+  --color-accent: 174 237 255;
+  --color-body: 238 232 255;
+  --color-muted: 160 140 220;
+
+  --radius-card: 0.5rem;
+  --radius-pill: 999px;
+  --radius-avatar: 1.25rem;
+
+  --shadow-neon: 0 0 18px rgb(255 64 209 / 0.5), 0 0 32px rgb(0 221 255 / 0.4);
+  --shadow-soft: 0 22px 45px rgb(3 2 12 / 0.55);
+}
+
+:root {
+  color-scheme: dark;
+  background-color: rgb(var(--color-background));
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    color: rgb(var(--color-body));
+    background-image:
+      radial-gradient(circle at 20% -10%, rgb(var(--color-primary) / 0.35), transparent 55%),
+      radial-gradient(circle at 80% 0%, rgb(var(--color-secondary) / 0.25), transparent 50%),
+      linear-gradient(135deg, rgb(var(--color-background-soft)), rgb(var(--color-surface-alt)));
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 0),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 0);
+    background-size:
+      100% 140px,
+      120px 100%;
+    pointer-events: none;
+    mix-blend-mode: soft-light;
+    z-index: -1;
+  }
+
+  ::selection {
+    background-color: rgb(var(--color-primary));
+    color: rgb(var(--color-surface));
+  }
+}
+
+@layer utilities {
+  .bg-synth-grid {
+    background-image:
+      radial-gradient(circle at 20% -10%, rgb(var(--color-primary) / 0.25), transparent 50%),
+      radial-gradient(circle at 80% 0%, rgb(var(--color-secondary) / 0.2), transparent 45%),
+      linear-gradient(170deg, rgb(var(--color-background-soft)), rgb(var(--color-surface-alt)));
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .text-neon {
+    text-shadow:
+      0 0 12px rgba(255, 64, 209, 0.6),
+      0 0 22px rgba(0, 221, 255, 0.45);
+  }
+
+  .border-neon {
+    box-shadow: inset 0 0 12px rgba(255, 64, 209, 0.35);
+  }
+
+  .glow-card {
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-neon);
+    background: linear-gradient(145deg, rgb(var(--color-surface)), rgb(var(--color-surface-alt)));
+  }
+}
