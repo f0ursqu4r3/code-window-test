@@ -36,6 +36,11 @@ const panStart = ref({ x: 0, y: 0 })
 const panOrigin = ref({ x: 0, y: 0 })
 const isPanning = ref(false)
 const isCentered = computed(() => pan.value.x === 0 && pan.value.y === 0)
+const minZoom = 0.4
+const maxZoom = 1.0
+const zoomStep = 0.1
+const zoom = ref(1)
+const zoomPercent = computed(() => Math.round(zoom.value * 100))
 
 type FloatingWindowHandle = {
   windowRef: HTMLElement | null
@@ -126,6 +131,23 @@ const updateIndicators = () => {
   indicators.value = nextIndicators
 }
 
+const setZoom = (nextZoom: number) => {
+  zoom.value = clamp(nextZoom, minZoom, maxZoom)
+  updateIndicators()
+}
+
+const stepZoom = (direction: 1 | -1) => {
+  setZoom(zoom.value + direction * zoomStep)
+}
+
+const handleWheel = (event: WheelEvent) => {
+  if (!event.ctrlKey && !event.metaKey) return
+  event.preventDefault()
+  const delta = -event.deltaY * 0.0015
+  const factor = 1 + delta
+  setZoom(zoom.value * (factor <= 0 ? 0.01 : factor))
+}
+
 let indicatorFrame: number | null = null
 let indicatorLoopActive = false
 const indicatorLoop = () => {
@@ -139,7 +161,7 @@ onMounted(() => {
   indicatorLoop()
 })
 
-const canvasStyle = computed(() => {
+const canvasTranslateStyle = computed(() => {
   const half = props.canvasSize / 2
   return {
     width: `${props.canvasSize}px`,
@@ -147,6 +169,13 @@ const canvasStyle = computed(() => {
     transform: `translate3d(calc(-50% + ${half + pan.value.x}px), calc(-50% + ${half + pan.value.y}px), 0)`,
   }
 })
+
+const canvasScaleStyle = computed(() => ({
+  width: `${props.canvasSize}px`,
+  height: `${props.canvasSize}px`,
+  transform: `scale(${zoom.value})`,
+  transformOrigin: '50% 50%',
+}))
 
 const shouldCapturePan = (event: PointerEvent) => {
   if (event.button !== 0) return false
@@ -214,28 +243,33 @@ onBeforeUnmount(() => {
     ref="canvasHost"
     class="relative isolate overflow-hidden rounded-xl border border-white/15 bg-[rgba(12,6,40,0.55)] p-6 shadow-[0_45px_120px_rgba(4,0,24,0.6)]"
     @pointerdown.capture="startPan"
+    @wheel="handleWheel"
   >
     <div class="pointer-events-none absolute inset-0 bg-synth-grid opacity-60"></div>
     <div
       class="pointer-events-none absolute inset-0 bg-linear-to-b from-transparent via-[#ff40d118] to-[#00ddff22]"
     ></div>
     <div class="absolute inset-0">
-      <div class="absolute left-1/2 top-1/2 will-change-transform" :style="canvasStyle">
-        <FloatingCodeWindow
-          v-for="window in windows"
-          :key="window.id"
-          :title="window.title"
-          :code="window.code"
-          :language="window.language"
-          :initial-position="window.initialPosition"
-          :initial-size="window.initialSize"
-          :z-index="window.zIndex"
-          :ref="
-            (instance) => registerWindowInstance(window.id, instance as FloatingWindowHandle | null)
-          "
-          @focus="emit('focus-window', window.id)"
-          @update:code="(newCode) => emit('update-window-code', { id: window.id, code: newCode })"
-        />
+      <div class="absolute left-1/2 top-1/2 will-change-transform" :style="canvasTranslateStyle">
+        <div class="relative" :style="canvasScaleStyle">
+          <FloatingCodeWindow
+            v-for="window in windows"
+            :key="window.id"
+            :title="window.title"
+            :code="window.code"
+            :language="window.language"
+            :initial-position="window.initialPosition"
+            :initial-size="window.initialSize"
+            :z-index="window.zIndex"
+            :canvas-zoom="zoom"
+            :ref="
+              (instance) =>
+                registerWindowInstance(window.id, instance as FloatingWindowHandle | null)
+            "
+            @focus="emit('focus-window', window.id)"
+            @update:code="(newCode) => emit('update-window-code', { id: window.id, code: newCode })"
+          />
+        </div>
       </div>
     </div>
     <div
@@ -275,5 +309,27 @@ onBeforeUnmount(() => {
       />
       <span class="font-display tracking-[0.35em] text-[0.6rem]">Center</span>
     </button>
+    <div
+      class="pointer-events-auto absolute bottom-5 left-5 flex items-center gap-3 rounded-full border border-white/25 bg-[rgba(6,3,28,0.85)] px-3 py-2 text-[0.65rem] font-semibold uppercase tracking-[0.25em] text-white/80 shadow-[0_20px_55px_rgba(4,0,24,0.65)]"
+      @pointerdown.stop
+    >
+      <button
+        type="button"
+        class="flex h-7 w-7 items-center justify-center rounded-full border border-white/25 text-white/80 transition hover:text-white"
+        aria-label="Zoom out"
+        @click.stop.prevent="stepZoom(-1)"
+      >
+        –
+      </button>
+      <span class="font-display text-[0.65rem] tracking-[0.35em]">{{ zoomPercent }}%</span>
+      <button
+        type="button"
+        class="flex h-7 w-7 items-center justify-center rounded-full border border-white/25 text-white/80 transition hover:text-white"
+        aria-label="Zoom in"
+        @click.stop.prevent="stepZoom(1)"
+      >
+        +
+      </button>
+    </div>
   </section>
 </template>

@@ -66,6 +66,10 @@ const props = defineProps({
     type: Number,
     default: 1,
   },
+  canvasZoom: {
+    type: Number,
+    default: 1,
+  },
 })
 
 const emit = defineEmits<{
@@ -166,10 +170,14 @@ const clampSize = (candidate: Size): Size => ({
   height: Math.max(candidate.height, props.minSize.height),
 })
 
+const getPointerDelta = (event: PointerEvent) => ({
+  x: (event.clientX - pointerStart.value.x) / props.canvasZoom,
+  y: (event.clientY - pointerStart.value.y) / props.canvasZoom,
+})
+
 const handlePointerMove = (event: PointerEvent) => {
   if (!pointerMode.value) return
-  const deltaX = event.clientX - pointerStart.value.x
-  const deltaY = event.clientY - pointerStart.value.y
+  const { x: deltaX, y: deltaY } = getPointerDelta(event)
 
   if (pointerMode.value === 'drag') {
     position.value = clampPosition({
