@@ -32,16 +32,64 @@ const emit = defineEmits<{
 const canvasHost = ref<HTMLElement | null>(null)
 
 const pan = ref({ x: 0, y: 0 })
+const panTarget = ref({ x: 0, y: 0 })
 const panStart = ref({ x: 0, y: 0 })
 const panOrigin = ref({ x: 0, y: 0 })
 const isPanning = ref(false)
-const isCentered = computed(() => pan.value.x === 0 && pan.value.y === 0)
+const panLerpFactor = 0.18
+
+const applyPan = (next: { x: number; y: number }, immediate = false) => {
+  panTarget.value = { ...next }
+  if (immediate) {
+    pan.value = { ...next }
+  }
+}
+
+const tickPan = () => {
+  if (isPanning.value) return
+  const dx = panTarget.value.x - pan.value.x
+  const dy = panTarget.value.y - pan.value.y
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
+    pan.value = { ...panTarget.value }
+    return
+  }
+  pan.value = {
+    x: pan.value.x + dx * panLerpFactor,
+    y: pan.value.y + dy * panLerpFactor,
+  }
+}
 const minZoom = 0.1
 const maxZoom = 1.0
 const zoomStep = 0.1
 const zoom = ref(1)
 const zoomPercent = computed(() => Math.round(zoom.value * 100))
 const canvasHalf = computed(() => props.canvasSize / 2)
+const winCenterPoints = computed(() =>
+  props.windows.map((win) => ({
+    x: (win.initialPosition?.x ?? canvasHalf.value) + (win.initialSize?.width ?? 0) / 2,
+    y: (win.initialPosition?.y ?? canvasHalf.value) + (win.initialSize?.height ?? 0) / 2,
+  })),
+)
+
+const median = (values: number[]) => {
+  if (!values.length) return canvasHalf.value
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid]
+}
+
+const panCenter = computed(() => {
+  const points = winCenterPoints.value
+  if (!points.length) return { x: canvasHalf.value, y: canvasHalf.value }
+  return {
+    x: median(points.map((point) => point.x)),
+    y: median(points.map((point) => point.y)),
+  }
+})
+
+const isCentered = computed(
+  () => pan.value.x === panCenter.value.x && pan.value.y === panCenter.value.y,
+)
 
 type FloatingWindowHandle = {
   windowRef: HTMLElement | null
@@ -58,6 +106,15 @@ type IndicatorPlacement = {
 
 const windowRegistry = new Map<WindowConfig['id'], FloatingWindowHandle>()
 const indicators = ref<IndicatorPlacement[]>([])
+const activeWindowId = computed<WindowConfig['id'] | null>(() => {
+  if (!props.windows.length) return null
+  return (
+    props.windows.reduce<WindowConfig | null>((current, candidate) => {
+      if (!current || candidate.zIndex > current.zIndex) return candidate
+      return current
+    }, null)?.id ?? null
+  )
+})
 
 const registerWindowInstance = (id: WindowConfig['id'], instance: FloatingWindowHandle | null) => {
   if (!instance) {
@@ -132,6 +189,38 @@ const updateIndicators = () => {
   indicators.value = nextIndicators
 }
 
+const centerActiveWindow = () => {
+  const host = canvasHost.value
+  if (!host) return false
+  const activeId = activeWindowId.value
+  if (activeId == null) return false
+  const element = windowRegistry.get(activeId)?.windowRef
+  if (!element) return false
+
+  const hostRect = host.getBoundingClientRect()
+  const windowRect = element.getBoundingClientRect()
+  const hostCenterX = hostRect.left + hostRect.width / 2
+  const hostCenterY = hostRect.top + hostRect.height / 2
+  const windowCenterX = windowRect.left + windowRect.width / 2
+  const windowCenterY = windowRect.top + windowRect.height / 2
+
+  const isTall = windowRect.height > hostRect.height
+  const desiredWindowY = isTall ? windowRect.top + 32 : windowCenterY
+  const targetHostY = isTall ? hostRect.top + Math.min(hostRect.height * 0.25, 96) : hostCenterY
+
+  const deltaX = windowCenterX - hostCenterX
+  const deltaY = desiredWindowY - targetHostY
+
+  applyPan(
+    {
+      x: pan.value.x - deltaX,
+      y: pan.value.y - deltaY,
+    },
+    false,
+  )
+  return true
+}
+
 const getWorldPointFromAnchor = (anchor: { x: number; y: number }, currentZoom: number) => {
   const correction = canvasHalf.value * (1 - currentZoom)
   return {
@@ -145,10 +234,13 @@ const setZoom = (nextZoom: number, anchor?: { x: number; y: number }) => {
   if (anchor && clamped !== zoom.value) {
     const worldPoint = getWorldPointFromAnchor(anchor, zoom.value)
     const newCorrection = canvasHalf.value * (1 - clamped)
-    pan.value = {
-      x: anchor.x - worldPoint.x * clamped - newCorrection,
-      y: anchor.y - worldPoint.y * clamped - newCorrection,
-    }
+    applyPan(
+      {
+        x: anchor.x - worldPoint.x * clamped - newCorrection,
+        y: anchor.y - worldPoint.y * clamped - newCorrection,
+      },
+      true,
+    )
   }
   zoom.value = clamped
   updateIndicators()
@@ -176,6 +268,7 @@ let indicatorFrame: number | null = null
 let indicatorLoopActive = false
 const indicatorLoop = () => {
   if (!indicatorLoopActive) return
+  tickPan()
   updateIndicators()
   indicatorFrame = requestAnimationFrame(indicatorLoop)
 }
@@ -214,10 +307,13 @@ const handlePanMove = (event: PointerEvent) => {
   if (!isPanning.value) return
   const deltaX = event.clientX - panStart.value.x
   const deltaY = event.clientY - panStart.value.y
-  pan.value = {
-    x: panOrigin.value.x + deltaX,
-    y: panOrigin.value.y + deltaY,
-  }
+  applyPan(
+    {
+      x: panOrigin.value.x + deltaX,
+      y: panOrigin.value.y + deltaY,
+    },
+    true,
+  )
   updateIndicators()
 }
 
@@ -239,16 +335,15 @@ const startPan = (event: PointerEvent) => {
 }
 
 const centerWindows = () => {
-  pan.value = { x: 0, y: 0 }
-  updateIndicators()
+  if (centerActiveWindow()) return
+  applyPan({ x: panCenter.value.x, y: panCenter.value.y })
 }
 
 const panToIndicator = (indicator: IndicatorPlacement) => {
-  pan.value = {
+  applyPan({
     x: pan.value.x - indicator.deltaX,
     y: pan.value.y - indicator.deltaY,
-  }
-  updateIndicators()
+  })
   emit('focus-window', indicator.id)
 }
 
