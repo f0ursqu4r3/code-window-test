@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, type PropType } from 'vue'
-import { Crosshair } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, onMounted, ref, type PropType } from 'vue'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crosshair } from 'lucide-vue-next'
 import FloatingCodeWindow from './FloatingCodeWindow.vue'
 
 type WindowConfig = {
@@ -29,11 +29,116 @@ const emit = defineEmits<{
   (event: 'update-window-code', payload: { id: WindowConfig['id']; code: string }): void
 }>()
 
+const canvasHost = ref<HTMLElement | null>(null)
+
 const pan = ref({ x: 0, y: 0 })
 const panStart = ref({ x: 0, y: 0 })
 const panOrigin = ref({ x: 0, y: 0 })
 const isPanning = ref(false)
 const isCentered = computed(() => pan.value.x === 0 && pan.value.y === 0)
+
+type FloatingWindowHandle = {
+  windowRef: HTMLElement | null
+}
+
+type IndicatorPlacement = {
+  id: WindowConfig['id']
+  title: string
+  side: 'top' | 'right' | 'bottom' | 'left'
+  offset: number
+}
+
+const indicatorIcons = {
+  top: ArrowUp,
+  right: ArrowRight,
+  bottom: ArrowDown,
+  left: ArrowLeft,
+} as const
+
+const windowRegistry = new Map<WindowConfig['id'], FloatingWindowHandle>()
+const indicators = ref<IndicatorPlacement[]>([])
+
+const registerWindowInstance = (id: WindowConfig['id'], instance: FloatingWindowHandle | null) => {
+  if (!instance) {
+    windowRegistry.delete(id)
+  } else {
+    windowRegistry.set(id, instance)
+  }
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
+
+const indicatorPositionStyle = (indicator: IndicatorPlacement) => {
+  const offsetPercent = `${indicator.offset}%`
+  if (indicator.side === 'top') {
+    return { left: offsetPercent, top: '0%', transform: 'translate(-50%, -60%)' }
+  }
+  if (indicator.side === 'bottom') {
+    return { left: offsetPercent, bottom: '0%', transform: 'translate(-50%, 60%)' }
+  }
+  if (indicator.side === 'right') {
+    return { top: offsetPercent, right: '0%', transform: 'translate(60%, -50%)' }
+  }
+  return { top: offsetPercent, left: '0%', transform: 'translate(-60%, -50%)' }
+}
+
+const updateIndicators = () => {
+  const host = canvasHost.value
+  if (!host) return
+  const hostRect = host.getBoundingClientRect()
+  const hostCenterX = hostRect.left + hostRect.width / 2
+  const hostCenterY = hostRect.top + hostRect.height / 2
+  const nextIndicators: IndicatorPlacement[] = []
+
+  windowRegistry.forEach((instance, id) => {
+    const element = instance?.windowRef
+    if (!element) return
+    const rect = element.getBoundingClientRect()
+    const centerX = rect.left + rect.width / 2
+    const centerY = rect.top + rect.height / 2
+    const insideX = centerX >= hostRect.left && centerX <= hostRect.right
+    const insideY = centerY >= hostRect.top && centerY <= hostRect.bottom
+    if (insideX && insideY) return
+
+    const deltaX = centerX - hostCenterX
+    const deltaY = centerY - hostCenterY
+    let side: IndicatorPlacement['side']
+    let offset: number
+
+    if (Math.abs(deltaX) > Math.abs(deltaY)) {
+      side = deltaX > 0 ? 'right' : 'left'
+      const raw = ((centerY - hostRect.top) / hostRect.height) * 100
+      offset = clamp(raw, 8, 92)
+    } else {
+      side = deltaY > 0 ? 'bottom' : 'top'
+      const raw = ((centerX - hostRect.left) / hostRect.width) * 100
+      offset = clamp(raw, 8, 92)
+    }
+
+    const meta = props.windows.find((window) => window.id === id)
+    nextIndicators.push({
+      id,
+      title: meta?.title ?? `Window ${id}`,
+      side,
+      offset,
+    })
+  })
+
+  indicators.value = nextIndicators
+}
+
+let indicatorFrame: number | null = null
+let indicatorLoopActive = false
+const indicatorLoop = () => {
+  if (!indicatorLoopActive) return
+  updateIndicators()
+  indicatorFrame = requestAnimationFrame(indicatorLoop)
+}
+
+onMounted(() => {
+  indicatorLoopActive = true
+  indicatorLoop()
+})
 
 const canvasStyle = computed(() => {
   const half = props.canvasSize / 2
@@ -61,6 +166,7 @@ const handlePanMove = (event: PointerEvent) => {
     x: panOrigin.value.x + deltaX,
     y: panOrigin.value.y + deltaY,
   }
+  updateIndicators()
 }
 
 const stopPan = () => {
@@ -82,15 +188,22 @@ const startPan = (event: PointerEvent) => {
 
 const centerWindows = () => {
   pan.value = { x: 0, y: 0 }
+  updateIndicators()
 }
 
 onBeforeUnmount(() => {
   stopPan()
+  indicatorLoopActive = false
+  if (indicatorFrame !== null) {
+    cancelAnimationFrame(indicatorFrame)
+    indicatorFrame = null
+  }
 })
 </script>
 
 <template>
   <section
+    ref="canvasHost"
     class="relative isolate overflow-hidden rounded-xl border border-white/15 bg-[rgba(12,6,40,0.55)] p-6 shadow-[0_45px_120px_rgba(4,0,24,0.6)]"
     @pointerdown.capture="startPan"
   >
@@ -109,10 +222,33 @@ onBeforeUnmount(() => {
           :initial-position="window.initialPosition"
           :initial-size="window.initialSize"
           :z-index="window.zIndex"
+          :ref="
+            (instance) => registerWindowInstance(window.id, instance as FloatingWindowHandle | null)
+          "
           @focus="emit('focus-window', window.id)"
           @update:code="(newCode) => emit('update-window-code', { id: window.id, code: newCode })"
         />
       </div>
+    </div>
+    <div
+      v-for="indicator in indicators"
+      :key="indicator.id"
+      class="pointer-events-none absolute"
+      :style="indicatorPositionStyle(indicator)"
+    >
+      <button
+        type="button"
+        class="pointer-events-auto flex items-center gap-2 rounded-full border border-white/25 bg-[rgba(12,6,40,0.85)] px-3 py-1.5 text-[0.6rem] font-semibold uppercase tracking-[0.25em] text-white/80 shadow-[0_15px_45px_rgba(4,0,24,0.5)]"
+        :aria-label="`${indicator.title} is off-screen`"
+        @pointerdown.stop
+      >
+        <component
+          :is="indicatorIcons[indicator.side]"
+          class="h-3.5 w-3.5 text-cyan-200"
+          stroke-width="1.75"
+        />
+        <span class="font-display tracking-[0.35em] text-[0.55rem]">{{ indicator.title }}</span>
+      </button>
     </div>
     <button
       type="button"

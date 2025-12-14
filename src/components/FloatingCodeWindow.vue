@@ -267,6 +267,12 @@ watch(codeValue, (value, oldValue) => {
   emit('update:code', value)
   emit('change', value)
 })
+
+defineExpose({
+  windowRef,
+  position,
+  size,
+})
 </script>
 
 <template>
